@@ -8,6 +8,7 @@ export {
   type RendererOptions,
 } from './client.js';
 export { PDFCraftError } from './errors.js';
+export { PdfOperations, Pipeline, type FileLike, type PdfFile, type PdfInput } from './pdf.js';
 export type {
   A11yDocumentResult,
   A11yFinding,
@@ -30,6 +31,17 @@ export type {
   ExtractRequest,
   ExtractResponse,
   ExtractUrlResponse,
+  CompressLevel,
+  FormField,
+  FormFieldsResponse,
+  MarkdownResponse,
+  MetadataFields,
+  MetadataResponse,
+  PagePosition,
+  PdfFilesResponse,
+  PdfUrlResponse,
+  PipelineStep,
+  TextResponse,
   FieldSpec,
   FindingLayer,
   FieldType,

@@ -57,6 +57,11 @@ const est = await pdfcraft.getExtraction(ejb.id);
 const scn = await pdfcraft.scan({ source: { domain } }); // { id, status, discovered }
 const rep = await pdfcraft.getScan(scn.id);             // { checked, failing, documents }
 
+// Page operations: the free tools on pdfcraft.dev, from code
+const one = await pdfcraft.pdf.merge({ files: [a, b] }); // Uint8Array
+const cut = await pdfcraft.pdf.split({ file, mode: 'every', size: 1 }); // PdfFile[]
+const all = await pdfcraft.pipeline.run({ files, steps }); // PdfFile[]
+
 const use = await pdfcraft.usage();                     // { used, limit, resets_at }
 ```
 
@@ -240,6 +245,42 @@ text describes anything or is just a filename. Those arrive with `layer: 'geomet
 
 Accessibility is a **separate subscription** from rendering — an account can hold either, both
 or neither, and the free tier is a real scan of 25 documents with full findings.
+
+## Page operations
+
+Every free tool on [pdfcraft.dev/tools](https://pdfcraft.dev/tools/) is also a method here,
+run on the server by the same code. Files may be bytes (a `Buffer` is fine), base64, or an
+https URL the API fetches. Pages are counted from 1, and a range looks like `"1-3, 5"`.
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const merged  = await pdfcraft.pdf.merge({ files: [await readFile("a.pdf"), await readFile("b.pdf")], bookmarks: true });
+const smaller = await pdfcraft.pdf.compress({ file: merged, level: "balanced" });
+const signed  = await pdfcraft.pdf.stampImage({ file: smaller, image: await readFile("sig.png"), x: 0.6, y: 0.1, width: 0.25 });
+const pages   = await pdfcraft.pdf.toImages({ file: signed, format: "png", dpi: 150 }); // [{ name, contentType, bytes }]
+const { markdown } = await pdfcraft.pdf.toMarkdown({ file: signed });
+```
+
+| Method | Returns |
+| --- | --- |
+| `merge`, `pages`, `rotate`, `deletePages`, `extractPages`, `compress`, `stampImage`, `fillForm`, `pageNumbers`, `watermark`, `fromImages` | the PDF, as `Uint8Array` |
+| `split`, `toImages`, `pipeline.run` | `PdfFile[]` |
+| `toMarkdown`, `toText`, `formFields` | JSON |
+| `metadata({ file })` / `metadata({ file, set })` | the fields / the rewritten PDF |
+
+A recipe runs up to ten steps in one call. Several files are joined first by `merge` or
+`images_to_pdf`, and `split` can only come last:
+
+```ts
+const [out] = await pdfcraft.pipeline.run({
+  files: [a, b],
+  steps: [{ merge: { bookmarks: true } }, { compress: { level: "balanced" } }, { page_numbers: { format: "{n}" } }],
+});
+```
+
+Billed one unit per page processed. Password-protected PDFs are refused with
+`unsupported_file`: the API does not accept document passwords.
 
 ## Errors
 
