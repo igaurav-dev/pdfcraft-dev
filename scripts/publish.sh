@@ -6,7 +6,13 @@
 #
 #   ./scripts/publish.sh --dry-run          # every check, stops before publishing
 #   ./scripts/publish.sh                    # checks, then asks, then publishes
-#   ./scripts/publish.sh --yes              # no prompt, for CI
+#   ./scripts/publish.sh --yes              # no prompt, for scripts
+#
+# GitHub publishes for real (.github/workflows/release.yml, on a version tag). It
+# runs this with --dry-run, plus:
+#
+#   --allow-published    a version already on npm is fine; for checks between releases
+#   --out DIR            keep the tarball these checks passed on
 #
 # Set PDFCRAFT_BASE_URL and PDFCRAFT_API_KEY to also render a real PDF through
 # the packed tarball. Without them that one check is skipped and says so.
@@ -14,16 +20,29 @@ set -euo pipefail
 
 DRY_RUN=0
 ASSUME_YES=0
-for arg in "$@"; do
+ALLOW_PUBLISHED=0
+OUT_DIR=''
+while [ $# -gt 0 ]; do
+  arg="$1"
+  shift
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --yes | -y) ASSUME_YES=1 ;;
+    --allow-published) ALLOW_PUBLISHED=1 ;;
+    --out)
+      OUT_DIR="${1:?--out needs a directory}"
+      shift
+      ;;
     *)
       echo "unknown argument: $arg" >&2
       exit 2
       ;;
   esac
 done
+if [ "$ALLOW_PUBLISHED" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  echo '--allow-published only makes sense with --dry-run' >&2
+  exit 2
+fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 SDK_DIR="$PWD"
@@ -89,8 +108,13 @@ fi
 step '2 · Registry'
 # This version must not already exist. npm never lets you replace one.
 PUBLISHED="$(npm view "$NAME@$VERSION" version 2>/dev/null || true)"
-[ -z "$PUBLISHED" ] || die "$NAME@$VERSION is already on the registry — bump the version"
-ok "$VERSION is unclaimed"
+if [ -z "$PUBLISHED" ]; then
+  ok "$VERSION is unclaimed"
+elif [ "$ALLOW_PUBLISHED" -eq 1 ]; then
+  skip "$VERSION is already on the registry (--allow-published)"
+else
+  die "$NAME@$VERSION is already on the registry — bump the version"
+fi
 
 if [ "$DRY_RUN" -eq 0 ]; then
   WHO="$(npm whoami 2>/dev/null || true)"
@@ -102,6 +126,10 @@ if [ "$DRY_RUN" -eq 0 ]; then
 else
   skip 'login check (--dry-run)'
 fi
+
+# The user-agent header carries its own copy of the version.
+grep -q "pdfcraft-sdk-js/$VERSION'" src/client.ts || die "src/client.ts sends a different version than package.json ($VERSION)"
+ok 'user-agent matches package.json'
 
 step '3 · Build from clean'
 # A fresh clone has no node_modules, so `tsc` is not on PATH and the build dies
@@ -205,6 +233,12 @@ fi
 
 cd "$SDK_DIR"
 
+if [ -n "$OUT_DIR" ]; then
+  mkdir -p "$OUT_DIR"
+  cp "$TARBALL" "$OUT_DIR/"
+  ok "kept $(basename "$TARBALL") in $OUT_DIR"
+fi
+
 step '8 · Publish'
 if [ "$DRY_RUN" -eq 1 ]; then
   printf '  every check passed. Re-run without --dry-run to publish %s@%s.\n' "$NAME" "$VERSION"
@@ -223,5 +257,5 @@ if [ "$ASSUME_YES" -eq 0 ]; then
 fi
 npm publish
 ok "published — https://www.npmjs.com/package/$NAME/v/$VERSION"
-printf '\n  tag the commit so this build is reproducible:\n    git tag -a sdk-v%s -m "%s %s" && git push origin sdk-v%s\n' \
+printf '\n  tag the commit so this build is reproducible:\n    git tag -a v%s -m "%s %s" && git push origin v%s\n' \
   "$VERSION" "$NAME" "$VERSION" "$VERSION"

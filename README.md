@@ -29,7 +29,7 @@ card.
 
 ## What you are installing
 
-**Zero runtime dependencies.** 24 kB packed — about half of which is source maps, so stack
+**Zero runtime dependencies.** About 60 kB packed, source maps included, so stack
 traces from inside the client point at real TypeScript — and nothing beneath it in your
 lockfile. The client is `fetch` plus a retry loop; the types are generated from the same
 source file the API validates requests against, so they cannot drift from the server.
@@ -248,8 +248,9 @@ or neither, and the free tier is a real scan of 25 documents with full findings.
 
 ## Page operations
 
-Every free tool on [pdfcraft.dev/tools](https://pdfcraft.dev/tools/) is also a method here,
-run on the server by the same code. Files may be bytes (a `Buffer` is fine), base64, or an
+Sixteen of the free tools on [pdfcraft.dev/tools](https://pdfcraft.dev/tools/) are also methods
+here, run on the server by the same code. The other five (unlock, protect, edit, PDF to Excel
+and OCR) run only in the browser. Files may be bytes (a `Buffer` is fine), base64, or an
 https URL the API fetches. Pages are counted from 1, and a range looks like `"1-3, 5"`.
 
 ```ts
@@ -269,7 +270,7 @@ const { markdown } = await pdfcraft.pdf.toMarkdown({ file: signed });
 | `toMarkdown`, `toText`, `formFields` | JSON |
 | `metadata({ file })` / `metadata({ file, set })` | the fields / the rewritten PDF |
 
-A recipe runs up to ten steps in one call. Several files are joined first by `merge` or
+A pipeline runs up to ten steps in one call. Several files are joined first by `merge` or
 `images_to_pdf`, and `split` can only come last:
 
 ```ts
