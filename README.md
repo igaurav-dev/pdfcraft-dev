@@ -29,7 +29,7 @@ card.
 
 ## What you are installing
 
-**Zero runtime dependencies.** 24 kB packed — about half of which is source maps, so stack
+**Zero runtime dependencies.** About 60 kB packed, source maps included, so stack
 traces from inside the client point at real TypeScript — and nothing beneath it in your
 lockfile. The client is `fetch` plus a retry loop; the types are generated from the same
 source file the API validates requests against, so they cannot drift from the server.
