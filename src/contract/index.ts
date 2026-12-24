@@ -5,3 +5,4 @@ export * from './render-options.js';
 export * from './request.js';
 export * from './errors.js';
 export * from './a11y.js';
+export * from './pdf-ops.js';

@@ -16,6 +16,7 @@ import type {
   UsageResponse,
 } from './contract/index.js';
 import { PDFCraftError, toError } from './errors.js';
+import { PdfOperations, Pipeline } from './pdf.js';
 
 export interface RendererOptions {
   /** Override for testing or a self-hosted gateway. */
@@ -51,6 +52,11 @@ export class Renderer {
   private readonly timeoutMs: number;
   private readonly doFetch: typeof globalThis.fetch;
 
+  /** Page operations: merge, split, compress, sign, fill forms and the rest. */
+  readonly pdf: PdfOperations;
+  /** Several page operations in one call. */
+  readonly pipeline: Pipeline;
+
   constructor(apiKey: string, options: RendererOptions = {}) {
     if (!apiKey) throw new PDFCraftError('invalid_api_key', 'An API key is required.', 401);
     this.apiKey = apiKey;
@@ -58,6 +64,8 @@ export class Renderer {
     this.maxRetries = options.maxRetries ?? DEFAULTS.maxRetries;
     this.timeoutMs = options.timeoutMs ?? DEFAULTS.timeoutMs;
     this.doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.pdf = new PdfOperations((path, body, key) => this.send(path, body, key));
+    this.pipeline = new Pipeline(this.pdf);
   }
 
   /** The PDF bytes. In Node this is a Buffer, which is a Uint8Array. */
@@ -218,7 +226,7 @@ export class Renderer {
             // Bump with the package version. Not read from package.json: that
             // needs a JSON import, which resolves differently in the ESM and
             // CJS builds and is not worth a dual-build problem for a header.
-            'user-agent': 'pdfcraft-sdk-js/1.5.0',
+            'user-agent': 'pdfcraft-sdk-js/1.6.0',
             ...(init.headers as Record<string, string> | undefined),
           },
           signal: AbortSignal.timeout(this.timeoutMs),
